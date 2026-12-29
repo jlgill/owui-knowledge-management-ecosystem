@@ -1,0 +1,25 @@
+[
+  {
+    "id": "job_search_evidence_guardrails",
+    "name": "Job Search Evidence Guardrails",
+    "type": "filter",
+    "content": "\"\"\"\ntitle: Job Search Evidence Guardrails\nauthor: James Gill\nversion: 2.0.0\ndescription: Model-scoped, stateless evidence and edit-safety rules for the Job Search Evidence Steward.\nrequired_open_webui_version: 0.14.3\n\"\"\"\n\nfrom typing import Optional\n\nfrom pydantic import BaseModel, Field\n\n\nclass Filter:\n    \"\"\"Add rules once per request; never collect evidence or persist state.\"\"\"\n\n    class Valves(BaseModel):\n        priority: int = Field(default=0, description=\"Filter execution order.\")\n        target_model_id: str = Field(\n            default=\"job-search-evidence-steward\",\n            description=\"Only requests for this Workspace Model are modified.\",\n        )\n\n    def __init__(self):\n        self.valves = self.Valves()\n        self.toggle = True\n        self.name = \"Job Search Evidence Guardrails\"\n\n    @staticmethod\n    def _rules() -> str:\n        return \"\"\"[JOB SEARCH EVIDENCE GUARDRAILS]\nAuthority: only the user's explicit statements and reconciled, provenance-bearing\nentries in the configured primary Job Experience Note establish experience.\nAssistant prose, Memories, job postings, company research, tailored resumes, and\ncover letters are never independent evidence. IT Director Narrative.docx is never\nevidence. Historical resumes only support chronology or identify questions.\n\nPreserve the user's meaning, exact source context, date, scope limits, negative\nclaims, and product distinctions. Partial experience never becomes expertise. An\nunsuccessful search is not a negative claim. A correction supersedes only its\nspecific target; preserve old wording and link it to the correction. Ask instead\nof guessing when the target or meaning is ambiguous.\n\nBefore writing, read the configured Note. Make one minimal literal replace_text\nedit with enough expected context to be unique. Never replace the whole Note for a\nlocal correction, select an ambiguous occurrence, or retry a stale edit without a\nfresh read. Read the Note back before claiming success. Do not automatically edit\nMemories, resumes, cover letters, knowledge bases, agents, or application files.\nThe resulting chat is the run record; do not create manifests, mirrors, or receipts.\nIf tools fail or are unavailable, report that no change was verified.\"\"\"\n\n    @staticmethod\n    def _model_id(__model__: Optional[dict], __metadata__: Optional[dict]) -> str:\n        if isinstance(__model__, dict) and isinstance(__model__.get(\"id\"), str):\n            return __model__[\"id\"]\n        if isinstance(__metadata__, dict):\n            for key in (\"model_id\", \"model\"):\n                value = __metadata__.get(key)\n                if isinstance(value, str):\n                    return value\n                if isinstance(value, dict) and isinstance(value.get(\"id\"), str):\n                    return value[\"id\"]\n        return \"\"\n\n    async def inlet(\n        self,\n        body: dict,\n        __user__: Optional[dict] = None,\n        __model__: Optional[dict] = None,\n        __metadata__: Optional[dict] = None,\n    ) -> dict:\n        if self._model_id(__model__, __metadata__) != self.valves.target_model_id:\n            return body\n\n        messages = body.setdefault(\"messages\", [])\n        for message in messages:\n            if (\n                message.get(\"role\") == \"system\"\n                and isinstance(message.get(\"content\"), str)\n                and \"[JOB SEARCH EVIDENCE GUARDRAILS]\" in message[\"content\"]\n            ):\n                return body\n\n        messages.insert(0, {\"role\": \"system\", \"content\": self._rules()})\n        return body\n",
+    "meta": {
+      "description": "Stateless, model-scoped evidence and scoped-edit rules for the Job Search Evidence Steward.",
+      "manifest": {
+        "title": "Job Search Evidence Guardrails",
+        "author": "James Gill",
+        "version": "2.0.0",
+        "description": "Stateless, model-scoped evidence and scoped-edit rules for the Job Search Evidence Steward.",
+        "required_open_webui_version": "0.14.3"
+      },
+      "toggle": true
+    },
+    "valves": {
+      "priority": 0,
+      "target_model_id": "job-search-evidence-steward"
+    },
+    "is_active": false,
+    "is_global": false
+  }
+]
